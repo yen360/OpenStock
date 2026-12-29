@@ -44,8 +44,8 @@ export const sendWelcomeEmail = async ({ email, name, intro }: WelcomeEmailData)
 
         const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         const htmlTemplate = WELCOME_EMAIL_TEMPLATE
-            .replace('{{name}}', escapeHtml(name))
-            .replace('{{intro}}', escapeHtml(intro));
+            .replace('{{name}}', () => escapeHtml(name))
+            .replace('{{intro}}', () => escapeHtml(intro));
 
         const mailOptions = {
             from: `"Openstock" <${process.env.NODEMAILER_EMAIL}>`,

@@ -70,7 +70,7 @@ export default function HelpPage() {
           icon={<Github className="text-white" />}
           title="Report Bugs"
           desc="Found an issue? Let our developers know."
-          link="https://github.com/Open-Dev-Society/OpenStock/issues"
+          link="https://github.com/yen360/OpenStock/issues"
           linkText="Open Issue"
         />
       </div>

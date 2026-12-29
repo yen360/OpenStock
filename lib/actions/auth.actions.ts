@@ -41,6 +41,10 @@ export const signUpWithEmail = async (data: SignUpFormData) => {
         return { success: true }
     } catch (e) {
         console.log('Sign up failed', e)
+        const code = (e as { body?: { code?: string } })?.body?.code;
+        if (code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED') {
+            return { success: false, error: 'Sign-ups are paused for now. Please check back soon.' }
+        }
         return { success: false, error: 'Sign up failed' }
     }
 }
