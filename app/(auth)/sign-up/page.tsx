@@ -47,7 +47,7 @@ const SignUp = () => {
                 investmentGoals: data.investmentGoals,
                 riskTolerance: data.riskTolerance,
                 preferredIndustry: data.preferredIndustry,
-                callbackURL: '/',
+                callbackURL: '/sign-in',
             });
             if (!error) {
                 router.push('/check-email');

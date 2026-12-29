@@ -7,6 +7,7 @@ import { sendVerificationEmail } from "@/lib/nodemailer/verify-email";
 import { inngest } from "@/lib/inngest/client";
 import { after } from "next/server";
 import { ObjectId } from "mongodb";
+import { z } from "zod";
 
 
 const createAuth = async () => {
@@ -54,13 +55,20 @@ const createAuth = async () => {
                     }
                 });
             },
+            // Enumeration protection: fake sign-up response must look like
+            // a real one (24-char ObjectId, image null, profile fields).
+            customSyntheticUser: ({ coreFields, additionalFields }) => ({
+                ...coreFields,
+                ...additionalFields,
+                id: new ObjectId().toHexString(),
+            }),
         },
         user: {
             additionalFields: {
-                country: { type: "string", required: false, input: true },
-                investmentGoals: { type: "string", required: false, input: true },
-                riskTolerance: { type: "string", required: false, input: true },
-                preferredIndustry: { type: "string", required: false, input: true },
+                country: { type: "string", required: false, input: true, validator: { input: z.string().regex(/^[A-Z]{2}$/) } },
+                investmentGoals: { type: "string", required: false, input: true, validator: { input: z.enum(['Growth', 'Income', 'Balanced', 'Conservative']) } },
+                riskTolerance: { type: "string", required: false, input: true, validator: { input: z.enum(['Low', 'Medium', 'High']) } },
+                preferredIndustry: { type: "string", required: false, input: true, validator: { input: z.enum(['Technology', 'Healthcare', 'Finance', 'Energy', 'Consumer Goods']) } },
             },
         },
         emailVerification: {
@@ -88,6 +96,9 @@ const createAuth = async () => {
                     riskTolerance?: string;
                     preferredIndustry?: string;
                 };
+                if (!profile.country && !profile.investmentGoals) {
+                    return; // pre-existing account verifying late: no welcome
+                }
                 try {
                     await inngest.send({
                         id: `app/user.created/${user.id}`,
