@@ -18,7 +18,10 @@ export const sendPasswordResetEmail = async (
 
         const firstName = name?.trim().split(' ')[0] || 'there';
         const escapedFirstName = escapeHtml(firstName);
-        const escapedResetUrl = escapeHtml(encodeURI(resetUrl));
+        // Do not encodeURI: better-auth already percent-encodes callbackURL,
+        // and encodeURI would double-encode % to %25, breaking the link
+        // (INVALID_CALLBACK_URL).
+        const escapedResetUrl = escapeHtml(resetUrl);
         const html = `
             <div style="background:#000;padding:32px;font-family:Arial,sans-serif;color:#fff;">
                 <div style="max-width:560px;margin:0 auto;border:1px solid #333;border-radius:12px;padding:32px;background:#111;">
@@ -44,7 +47,7 @@ export const sendPasswordResetEmail = async (
             from: `"Openstock" <${process.env.NODEMAILER_EMAIL}>`,
             to: email,
             subject: 'Reset your Openstock password',
-            text: `Reset your password: ${encodeURI(resetUrl)}`,
+            text: `Reset your password: ${resetUrl}`,
             html,
         });
 
