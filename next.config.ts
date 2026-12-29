@@ -23,11 +23,10 @@ const nextConfig: NextConfig = {
         ],
     },
     eslint: {
+        // TODO: remove once the lint baseline (63 problems) is cleaned;
+        // CI reports lint on every PR meanwhile.
         ignoreDuringBuilds: true,
     },
-    typescript: {
-        ignoreBuildErrors: true,
-    }
 };
 
 export default nextConfig;
