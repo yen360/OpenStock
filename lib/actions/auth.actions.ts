@@ -38,7 +38,7 @@ export const signUpWithEmail = async (data: SignUpFormData) => {
             }
         }
 
-        return { success: true, data: response }
+        return { success: true }
     } catch (e) {
         console.log('Sign up failed', e)
         return { success: false, error: 'Sign up failed' }
@@ -71,7 +71,7 @@ export const signInWithEmail = async (data: SignInFormData) => {
             }
         }
 
-        return { success: true, data: response }
+        return { success: true }
     } catch (e) {
         console.log('Sign in failed', e)
         return { success: false, error: 'Sign in failed' }

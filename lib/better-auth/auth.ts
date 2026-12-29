@@ -20,7 +20,7 @@ const createAuth = async () => {
         baseURL: process.env.BETTER_AUTH_URL,
         emailAndPassword: {
             enabled: true,
-            disableSignUp: false,
+            disableSignUp: true, // paused until public-launch auth work lands
             requireEmailVerification: false,
             minPasswordLength: 8,
             maxPasswordLength: 128,
