@@ -4,14 +4,14 @@ import React, { useState } from "react";
 import { removeFromWatchlist } from "@/lib/actions/watchlist.actions";
 import { getQuote } from "@/lib/actions/finnhub.actions";
 import { Bell, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 import CreateAlertModal from "./CreateAlertModal";
 
 interface WatchlistStockChipProps {
     symbol: string;
-    userId: string;
 }
 
-export default function WatchlistStockChip({ symbol, userId }: WatchlistStockChipProps) {
+export default function WatchlistStockChip({ symbol }: WatchlistStockChipProps) {
     const [price, setPrice] = useState<number>(0);
     const [modalOpen, setModalOpen] = useState(false);
     const [loadingPrice, setLoadingPrice] = useState(false);
@@ -38,7 +38,12 @@ export default function WatchlistStockChip({ symbol, userId }: WatchlistStockChi
     };
 
     const handleRemove = async () => {
-        await removeFromWatchlist(userId, symbol);
+        try {
+            await removeFromWatchlist(symbol);
+        } catch (error) {
+            console.error("Failed to remove from watchlist:", error);
+            toast.error(`Failed to remove ${symbol} from watchlist`);
+        }
     };
 
     return (
@@ -66,7 +71,6 @@ export default function WatchlistStockChip({ symbol, userId }: WatchlistStockChi
             </form>
 
             <CreateAlertModal
-                userId={userId}
                 symbol={symbol}
                 currentPrice={price}
                 open={modalOpen}

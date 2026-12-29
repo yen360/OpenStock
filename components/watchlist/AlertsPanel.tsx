@@ -4,6 +4,7 @@ import React from "react";
 import { Trash2, TrendingUp, Bell } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { deleteAlert } from "@/lib/actions/alert.actions";
+import { toast } from "sonner";
 
 interface AlertsPanelProps {
     alerts: any[];
@@ -13,8 +14,13 @@ interface AlertsPanelProps {
 export default function AlertsPanel({ alerts, onRefresh }: AlertsPanelProps) {
     const handleDelete = async (id: string) => {
         if (confirm("Are you sure you want to delete this alert?")) {
-            await deleteAlert(id);
-            if (onRefresh) onRefresh();
+            try {
+                await deleteAlert(id);
+                if (onRefresh) onRefresh();
+            } catch (error) {
+                console.error("Failed to delete alert:", error);
+                toast.error("Failed to delete alert");
+            }
         }
     };
 

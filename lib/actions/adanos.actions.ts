@@ -9,6 +9,7 @@ import {
     type SourceComparePayload,
     type StockSentimentInsights,
 } from './adanos.helpers';
+import { isValidSymbol } from '@/lib/validation';
 
 const DEFAULT_LOOKBACK_DAYS = 7;
 const FETCH_TIMEOUT_MS = 5000;
@@ -65,16 +66,18 @@ async function fetchCompareSource(
     }
 }
 
+// Public market data, so no session is required.
 export async function getStockSentimentInsights(
     symbol: string,
     days: number = DEFAULT_LOOKBACK_DAYS,
 ): Promise<StockSentimentInsights | null> {
-    if (!getAdanosApiKey() || !symbol?.trim()) {
+    if (!getAdanosApiKey() || !isValidSymbol(symbol)) {
         return null;
     }
 
     const normalizedSymbol = symbol.trim().toUpperCase();
-    const lookbackDays = Math.max(1, Math.min(days, 30));
+    const requestedDays = Number.isFinite(days) ? days : DEFAULT_LOOKBACK_DAYS;
+    const lookbackDays = Math.max(1, Math.min(requestedDays, 30));
     const sourceKeys = Object.keys(SOURCE_CONFIG) as SentimentSourceKey[];
 
     const sources = await Promise.all(

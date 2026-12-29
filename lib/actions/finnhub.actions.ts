@@ -2,7 +2,15 @@
 
 import { getDateRange, validateArticle, formatArticle } from '@/lib/utils';
 import { POPULAR_STOCK_SYMBOLS } from '@/lib/constants';
+import { isValidSymbol } from '@/lib/validation';
 import { cache } from 'react';
+
+// These actions return public market data only, so they need no session. The
+// Inngest cron jobs also call getNews() and getQuote() without one.
+
+// Bounds how many Finnhub requests a single call can trigger.
+const MAX_SYMBOLS_PER_CALL = 100;
+const MAX_SEARCH_LENGTH = 100;
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
 const NEXT_PUBLIC_FINNHUB_API_KEY = process.env.NEXT_PUBLIC_FINNHUB_API_KEY ?? '';
@@ -63,6 +71,8 @@ function getExchangeLabel(symbol: string, exchange?: string) {
 }
 
 export async function getQuote(symbol: string) {
+    if (!isValidSymbol(symbol)) return null;
+
     try {
         const token = NEXT_PUBLIC_FINNHUB_API_KEY;
         const url = `${FINNHUB_BASE_URL}/quote?symbol=${encodeURIComponent(symbol)}&token=${token}`;
@@ -75,6 +85,8 @@ export async function getQuote(symbol: string) {
 }
 
 export async function getCompanyProfile(symbol: string) {
+    if (!isValidSymbol(symbol)) return null;
+
     try {
         const token = NEXT_PUBLIC_FINNHUB_API_KEY;
         const url = `${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${token}`;
@@ -87,10 +99,10 @@ export async function getCompanyProfile(symbol: string) {
 }
 
 export async function getWatchlistData(symbols: string[]) {
-    if (!symbols || symbols.length === 0) return [];
+    if (!Array.isArray(symbols)) return [];
 
     // Fetch quotes and profiles in parallel
-    const promises = symbols.map(async (sym) => {
+    const promises = symbols.filter(isValidSymbol).slice(0, MAX_SYMBOLS_PER_CALL).map(async (sym) => {
         const [quote, profile] = await Promise.all([
             getQuote(sym),
             getCompanyProfile(sym)
@@ -120,9 +132,10 @@ export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> 
         if (!token) {
             throw new Error('FINNHUB API key is not configured');
         }
-        const cleanSymbols = (symbols || [])
-            .map((s) => s?.trim().toUpperCase())
-            .filter((s): s is string => Boolean(s));
+        const cleanSymbols = (Array.isArray(symbols) ? symbols : [])
+            .filter(isValidSymbol)
+            .slice(0, MAX_SYMBOLS_PER_CALL)
+            .map((s) => s.trim().toUpperCase());
 
         const maxArticles = 6;
 
@@ -198,7 +211,7 @@ export const searchStocks = cache(async (query?: string): Promise<StockWithWatch
             return [];
         }
 
-        const trimmed = typeof query === 'string' ? query.trim() : '';
+        const trimmed = typeof query === 'string' ? query.trim().slice(0, MAX_SEARCH_LENGTH) : '';
 
         let results: SearchStockCandidate[] = [];
 
