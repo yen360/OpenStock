@@ -14,7 +14,6 @@ const TELEGRAM_CHAT_ID_KEY = "openstock-telegram-chat-id";
 const TELEGRAM_CHAT_ID_PATTERN = /^(-?\d{5,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/;
 
 interface CreateAlertModalProps {
-    userId: string;
     symbol: string;
     currentPrice: number;
     companyName?: string; // Optional prop for better display
@@ -26,7 +25,6 @@ interface CreateAlertModalProps {
 }
 
 export default function CreateAlertModal({
-    userId,
     symbol,
     currentPrice,
     companyName = "",
@@ -66,6 +64,11 @@ export default function CreateAlertModal({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const price = parseFloat(targetPrice);
+        if (!Number.isFinite(price) || price <= 0) {
+            toast.error("Enter a target price greater than 0");
+            return;
+        }
         if (!notifyEmail && !notifyTelegram) {
             toast.error("Choose at least one way to be notified");
             return;
@@ -77,9 +80,8 @@ export default function CreateAlertModal({
         setLoading(true);
         try {
             await createAlert({
-                userId,
                 symbol,
-                targetPrice: parseFloat(targetPrice),
+                targetPrice: price,
                 condition,
                 notifyEmail,
                 notifyTelegram,

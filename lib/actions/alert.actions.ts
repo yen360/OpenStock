@@ -1,13 +1,28 @@
 'use server';
 
 import { connectToDatabase } from '@/database/mongoose';
-import { Alert, type IAlert } from '@/database/models/alert.model';
+import { Alert } from '@/database/models/alert.model';
+import { requireUserId } from '@/lib/better-auth/session';
+import {
+    optionalBoolean,
+    requireObjectId,
+    requireParams,
+    requirePositiveNumber,
+    requireString,
+    requireSymbol,
+} from '@/lib/validation';
 import { revalidatePath } from 'next/cache';
 import { isValidTelegramChatId } from '@/lib/telegram';
 
+// Only blocks creating new alerts; existing ones are untouched.
+const MAX_ACTIVE_ALERTS = 200;
+
+// Identity always comes from the session. requireUserId() and the argument
+// checks stay outside the try blocks so they reject instead of returning
+// empty results.
+
 // Create a new alert
 export async function createAlert(params: {
-    userId: string;
     symbol: string;
     targetPrice: number;
     condition: 'ABOVE' | 'BELOW';
@@ -15,27 +30,51 @@ export async function createAlert(params: {
     notifyTelegram?: boolean;
     telegramChatId?: string;
 }) {
-    const notifyEmail = params.notifyEmail ?? true;
-    const notifyTelegram = params.notifyTelegram ?? false;
-    const telegramChatId = params.telegramChatId?.trim() || undefined;
+    const userId = await requireUserId();
+
+    const input = requireParams(params);
+    const symbol = requireSymbol(input.symbol);
+    const targetPrice = requirePositiveNumber(input.targetPrice, 'target price');
+    const condition = input.condition;
+    if (condition !== 'ABOVE' && condition !== 'BELOW') {
+        throw new Error('Invalid condition');
+    }
+    const notifyEmail = optionalBoolean(input.notifyEmail, 'notifyEmail', true);
+    const notifyTelegram = optionalBoolean(input.notifyTelegram, 'notifyTelegram', false);
 
     if (!notifyEmail && !notifyTelegram) {
         throw new Error('Choose at least one notification channel');
     }
-    if (notifyTelegram && (!telegramChatId || !isValidTelegramChatId(telegramChatId))) {
-        throw new Error('A valid Telegram chat ID is required for Telegram alerts');
+
+    let telegramChatId: string | undefined;
+    if (notifyTelegram) {
+        telegramChatId = requireString(input.telegramChatId, 'Telegram chat ID', 64).trim();
+        if (!isValidTelegramChatId(telegramChatId)) {
+            throw new Error('A valid Telegram chat ID is required for Telegram alerts');
+        }
     }
 
     try {
         await connectToDatabase();
+
+        const activeAlerts = await Alert.countDocuments({
+            userId,
+            active: true,
+            triggered: false,
+            expiresAt: { $gt: new Date() },
+        });
+        if (activeAlerts >= MAX_ACTIVE_ALERTS) {
+            throw new Error(`Active alert limit of ${MAX_ACTIVE_ALERTS} reached`);
+        }
+
         const newAlert = await Alert.create({
-            userId: params.userId,
-            symbol: params.symbol,
-            targetPrice: params.targetPrice,
-            condition: params.condition,
+            userId,
+            symbol,
+            targetPrice,
+            condition,
             notifyEmail,
             notifyTelegram,
-            telegramChatId: notifyTelegram ? telegramChatId : undefined,
+            telegramChatId,
             active: true,
             // expiresAt handled by default value in schema
         });
@@ -47,8 +86,10 @@ export async function createAlert(params: {
     }
 }
 
-// Get all alerts for a user
-export async function getUserAlerts(userId: string) {
+// Get all alerts for the signed-in user
+export async function getUserAlerts() {
+    const userId = await requireUserId();
+
     try {
         await connectToDatabase();
         const alerts = await Alert.find({ userId }).sort({ createdAt: -1 });
@@ -59,16 +100,25 @@ export async function getUserAlerts(userId: string) {
     }
 }
 
-// Delete an alert
+// Delete one of the signed-in user's alerts
 export async function deleteAlert(alertId: string) {
+    const userId = await requireUserId();
+    const _id = requireObjectId(alertId, 'alert ID');
+
+    let deleted;
     try {
         await connectToDatabase();
-        await Alert.findByIdAndDelete(alertId);
-        revalidatePath('/watchlist');
-        return { success: true };
+        // Matching on userId means another user's alert is simply not found
+        deleted = await Alert.findOneAndDelete({ _id, userId });
     } catch (error) {
         console.error('Error deleting alert:', error);
         throw new Error('Failed to delete alert');
     }
-}
 
+    if (!deleted) {
+        throw new Error('Alert not found');
+    }
+
+    revalidatePath('/watchlist');
+    return { success: true };
+}

@@ -15,6 +15,7 @@ import { headers } from 'next/headers';
 import { isStockInWatchlist } from '@/lib/actions/watchlist.actions';
 import { getStockSentimentInsights } from '@/lib/actions/adanos.actions';
 import { formatSymbolForTradingView } from '@/lib/utils';
+import { isValidSymbol } from '@/lib/validation';
 
 export default async function StockDetails({ params }: StockDetailsPageProps) {
     const { symbol } = await params;
@@ -24,9 +25,10 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
     const session = await auth.api.getSession({
         headers: await headers()
     });
-    const userId = session?.user?.id;
+    const isSignedIn = Boolean(session?.user?.id);
     const [isInWatchlist, sentimentInsights] = await Promise.all([
-        userId ? isStockInWatchlist(userId, symbol) : Promise.resolve(false),
+        // isStockInWatchlist throws when signed out or given a malformed symbol
+        isSignedIn && isValidSymbol(symbol) ? isStockInWatchlist(symbol) : Promise.resolve(false),
         getStockSentimentInsights(symbol),
     ]);
 
@@ -65,7 +67,7 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                             symbol={symbol.toUpperCase()}
                             company={symbol.toUpperCase()}
                             isInWatchlist={isInWatchlist}
-                            userId={userId}
+                            isSignedIn={isSignedIn}
                         />
                     </div>
 

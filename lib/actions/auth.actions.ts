@@ -2,10 +2,26 @@
 
 import { auth } from "@/lib/better-auth/auth";
 import { inngest } from "@/lib/inngest/client";
+import { requireParams, requireString } from "@/lib/validation";
 import { headers } from "next/headers";
 
-export const signUpWithEmail = async ({ email, password, fullName, country, investmentGoals, riskTolerance, preferredIndustry }: SignUpFormData) => {
+// These actions run before a session exists, so they cannot require one. They
+// check argument types up front and leave credential rules to better-auth.
+const MAX_EMAIL_LENGTH = 320;
+const MAX_PASSWORD_LENGTH = 1024;
+const MAX_FIELD_LENGTH = 200;
+
+export const signUpWithEmail = async (data: SignUpFormData) => {
     try {
+        const input = requireParams(data);
+        const email = requireString(input.email, 'email', MAX_EMAIL_LENGTH);
+        const password = requireString(input.password, 'password', MAX_PASSWORD_LENGTH);
+        const fullName = requireString(input.fullName, 'full name', MAX_FIELD_LENGTH);
+        const country = requireString(input.country, 'country', MAX_FIELD_LENGTH);
+        const investmentGoals = requireString(input.investmentGoals, 'investment goals', MAX_FIELD_LENGTH);
+        const riskTolerance = requireString(input.riskTolerance, 'risk tolerance', MAX_FIELD_LENGTH);
+        const preferredIndustry = requireString(input.preferredIndustry, 'preferred industry', MAX_FIELD_LENGTH);
+
         const response = await auth.api.signUpEmail({ body: { email, password, name: fullName } })
 
         if (response) {
@@ -29,8 +45,12 @@ export const signUpWithEmail = async ({ email, password, fullName, country, inve
     }
 }
 
-export const signInWithEmail = async ({ email, password }: SignInFormData) => {
+export const signInWithEmail = async (data: SignInFormData) => {
     try {
+        const input = requireParams(data);
+        const email = requireString(input.email, 'email', MAX_EMAIL_LENGTH);
+        const password = requireString(input.password, 'password', MAX_PASSWORD_LENGTH);
+
         const response = await auth.api.signInEmail({ body: { email, password } })
 
         // Update lastActiveAt
@@ -42,7 +62,7 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
                 const db = mongoose.connection.db;
                 if (db) {
                     await db.collection('user').updateOne(
-                        { email },
+                        { email: response.user.email }, // the account just authenticated, not client input
                         { $set: { lastActiveAt: new Date() } }
                     );
                 }
@@ -58,12 +78,13 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
     }
 }
 
-export const requestPasswordResetEmail = async ({ email }: { email: string }) => {
+export const requestPasswordResetEmail = async (data: { email: string }) => {
     if (!process.env.NODEMAILER_EMAIL || !process.env.NODEMAILER_PASSWORD) {
         return { success: false, error: 'Password reset email is not configured.' }
     }
 
     try {
+        const email = requireString(requireParams(data).email, 'email', MAX_EMAIL_LENGTH);
         const configuredBaseUrl = process.env.BETTER_AUTH_URL;
         const baseUrl = configuredBaseUrl || (
             process.env.NODE_ENV !== 'production' ? 'http://localhost:3000' : null
@@ -91,9 +112,13 @@ export const requestPasswordResetEmail = async ({ email }: { email: string }) =>
 }
 
 export const resetPasswordWithToken = async (
-    { token, newPassword }: { token: string; newPassword: string }
+    data: { token: string; newPassword: string }
 ) => {
     try {
+        const input = requireParams(data);
+        const token = requireString(input.token, 'token', 512);
+        const newPassword = requireString(input.newPassword, 'password', MAX_PASSWORD_LENGTH);
+
         await auth.api.resetPassword({
             body: {
                 token,
