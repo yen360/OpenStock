@@ -31,16 +31,19 @@ describe('sendPasswordResetEmail', () => {
         await sendPasswordResetEmail({
             email: 'user@example.com',
             name: '<Admin&Co.>',
-            resetUrl: 'https://example.com/reset-password?token=a b&next=<script>',
+            resetUrl: 'https://example.com/api/auth/reset-password/abc?callbackURL=%2Freset-password&next=<script>',
         });
 
         expect(sendMailMock).toHaveBeenCalledTimes(1);
         const [mailOptions] = sendMailMock.mock.calls[0];
 
         expect(mailOptions.html).toContain('Hi &lt;Admin&amp;Co.&gt;,');
-        expect(mailOptions.html).toContain('href="https://example.com/reset-password?token=a%20b&amp;next=%3Cscript%3E"');
+        // callbackURL must stay single-encoded (%2F, not %252F) or
+        // better-auth rejects the link with INVALID_CALLBACK_URL.
+        expect(mailOptions.html).toContain('href="https://example.com/api/auth/reset-password/abc?callbackURL=%2Freset-password&amp;next=&lt;script&gt;"');
+        expect(mailOptions.html).not.toContain('%252F');
         expect(mailOptions.html).not.toContain('<script>');
-        expect(mailOptions.text).toContain('https://example.com/reset-password?token=a%20b&next=%3Cscript%3E');
+        expect(mailOptions.text).toContain('https://example.com/api/auth/reset-password/abc?callbackURL=%2Freset-password&next=<script>');
     });
 
     it('throws when reset email credentials are missing', async () => {
