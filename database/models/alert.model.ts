@@ -16,6 +16,26 @@ export interface IAlert extends Document {
     triggeredPrice?: number;
 }
 
+// An alert after a JSON round trip (server action result or Inngest step output),
+// so the ID and dates are strings. Optional fields may be missing on alerts
+// saved before those fields were added.
+export type SerializedAlert = {
+    _id: string;
+    userId: string;
+    symbol: string;
+    targetPrice: number;
+    condition: 'ABOVE' | 'BELOW';
+    active: boolean;
+    triggered: boolean;
+    createdAt: string;
+    expiresAt?: string;
+    notifyEmail?: boolean;
+    notifyTelegram?: boolean;
+    telegramChatId?: string;
+    triggeredAt?: string;
+    triggeredPrice?: number;
+};
+
 const AlertSchema = new Schema<IAlert>(
     {
         userId: { type: String, required: true, index: true },

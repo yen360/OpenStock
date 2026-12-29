@@ -3,13 +3,9 @@ import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-    Users,
     Globe,
     Heart,
     Code,
-    Github,
-    Twitter,
-    Linkedin,
     ArrowRight
 } from 'lucide-react';
 
@@ -33,7 +29,7 @@ export default function AboutPage() {
                     Tools for Everyone.
                 </h1>
                 <p className="text-xl md:text-2xl text-gray-400 max-w-3xl mx-auto leading-relaxed font-light">
-                    We believe financial intelligence shouldn't be locked behind paywalls.
+                    We believe financial intelligence shouldn&apos;t be locked behind paywalls.
                     OpenStock is built by the community, for the community.
                 </p>
             </section>
@@ -103,8 +99,15 @@ export default function AboutPage() {
     );
 }
 
-function FeatureCard({ icon, title, desc, color }: any) {
-    const borders: any = {
+type FeatureCardProps = {
+    icon: React.ReactNode;
+    title: string;
+    desc: string;
+    color: 'blue' | 'purple' | 'red';
+};
+
+function FeatureCard({ icon, title, desc, color }: FeatureCardProps) {
+    const borders = {
         blue: 'hover:border-blue-500/50',
         purple: 'hover:border-purple-500/50',
         red: 'hover:border-red-500/50',
@@ -116,18 +119,5 @@ function FeatureCard({ icon, title, desc, color }: any) {
             <h3 className="text-xl font-bold text-white mb-3">{title}</h3>
             <p className="text-gray-400 leading-relaxed font-light">{desc}</p>
         </div>
-    );
-}
-
-function SocialButton({ href, icon, label }: any) {
-    return (
-        <a
-            href={href}
-            target="_blank"
-            className="flex items-center gap-3 px-6 py-3 bg-gray-800 hover:bg-gray-700 text-white rounded-xl transition-all duration-200 border border-gray-700 hover:border-gray-600 font-medium"
-        >
-            {icon}
-            <span>{label}</span>
-        </a>
     );
 }

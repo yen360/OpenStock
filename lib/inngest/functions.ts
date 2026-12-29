@@ -1,10 +1,9 @@
 import { inngest } from "@/lib/inngest/client";
 import { NonRetriableError } from "inngest";
 import { NEWS_SUMMARY_EMAIL_PROMPT, PERSONALIZED_WELCOME_EMAIL_PROMPT } from "@/lib/inngest/prompts";
-import { sendNewsSummaryEmail, sendWelcomeEmail } from "@/lib/nodemailer";
-import { getNews } from "@/lib/actions/finnhub.actions";
-import { getFormattedTodayDate } from "@/lib/utils";
+import { sendWelcomeEmail } from "@/lib/nodemailer";
 import { callAIProviderWithFallback } from "@/lib/ai-provider";
+import type { SerializedAlert } from "@/database/models/alert.model";
 
 export const sendSignUpEmail = inngest.createFunction(
     { id: 'sign-up-email' }, [{ event: 'app/user.created' }],
@@ -103,7 +102,7 @@ export const sendWeeklyNewsSummary = inngest.createFunction(
             try {
                 const subData = await kit.listSubscribers();
                 const subscriberList = subData.subscribers || [];
-                const confirmedCount = subscriberList.filter((s: any) => s.state === 'active').length;
+                const confirmedCount = subscriberList.filter((s: { state?: string }) => s.state === 'active').length;
 
                 console.log(`📋 Target Audience: Found ${subData.total_subscribers} total subscribers in Kit.`);
                 console.log(`✅ Confirmed (Active) Subscribers receiving email: ${confirmedCount}`);
@@ -117,7 +116,6 @@ export const sendWeeklyNewsSummary = inngest.createFunction(
 
             // --- HTML EMAIL TEMPLATE ---
             // Using inline styles for compatibility. Accent Color: Teal (#20c997)
-            const logoUrl = "https://raw.githubusercontent.com/ravixalgorithm/OpenStock/main/public/assets/images/logo.png";
 
             const content = `
             <!DOCTYPE html>
@@ -218,7 +216,7 @@ export const checkStockAlerts = inngest.createFunction(
     { id: 'check-stock-alerts' }, [{ cron: '*/5 * * * *' }], // Run every 5 minutes
     async ({ step }) => {
         // Step 1: Fetch active alerts
-        const activeAlerts = await step.run('fetch-active-alerts', async () => {
+        const activeAlerts = (await step.run('fetch-active-alerts', async () => {
             // Dynamic import to avoid circular dep issues if any, or just standard import
             const { connectToDatabase } = await import("@/database/mongoose");
             const { Alert } = await import("@/database/models/alert.model");
@@ -231,14 +229,14 @@ export const checkStockAlerts = inngest.createFunction(
                 triggered: false,
                 expiresAt: { $gt: now }
             }).lean();
-        });
+        })) as unknown as SerializedAlert[];
 
         if (!activeAlerts || activeAlerts.length === 0) {
             return { message: 'No active alerts to check.' };
         }
 
         // Step 2: Group by symbol
-        const symbols = [...new Set(activeAlerts.map((a: any) => a.symbol))];
+        const symbols = [...new Set(activeAlerts.map((a) => a.symbol))];
 
         // Step 3: Fetch prices
         const prices = await step.run('fetch-prices', async () => {
@@ -248,9 +246,9 @@ export const checkStockAlerts = inngest.createFunction(
             // Process in chunks to be safe
             for (const sym of symbols) {
                 try {
-                    const quote = await getQuote(sym as string);
+                    const quote = await getQuote(sym);
                     if (quote && quote.c) {
-                        priceMap[sym as string] = quote.c;
+                        priceMap[sym] = quote.c;
                     }
                 } catch (e) {
                     console.error(`Failed to fetch price for ${sym}`, e);
@@ -260,10 +258,10 @@ export const checkStockAlerts = inngest.createFunction(
         });
 
         // Step 4: Check conditions
-        type TriggeredAlert = { alert: any; currentPrice: number };
+        type TriggeredAlert = { alert: SerializedAlert; currentPrice: number };
         const triggeredAlerts: TriggeredAlert[] = [];
 
-        for (const alert of activeAlerts as any[]) {
+        for (const alert of activeAlerts) {
             const currentPrice = prices[alert.symbol];
             if (!currentPrice) continue;
 

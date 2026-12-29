@@ -110,7 +110,15 @@ export default function HelpPage() {
   );
 }
 
-function HelpCard({ icon, title, desc, link, linkText }: any) {
+type HelpCardProps = {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  link: string;
+  linkText: string;
+};
+
+function HelpCard({ icon, title, desc, link, linkText }: HelpCardProps) {
   return (
     <div className="bg-gray-900 border border-gray-800 p-6 rounded-xl flex flex-col items-start hover:border-gray-700 transition-colors">
       <div className="mb-4 bg-gray-800 p-2 rounded-lg">{icon}</div>

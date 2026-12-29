@@ -157,7 +157,7 @@ export default function CreateAlertModal({
                     {/* Condition */}
                     <div className="grid gap-2">
                         <Label className="text-gray-400 text-sm font-medium">Condition</Label>
-                        <Select value={condition} onValueChange={(val: any) => setCondition(val)}>
+                        <Select value={condition} onValueChange={(val) => setCondition(val as "ABOVE" | "BELOW")}>
                             <SelectTrigger className="bg-[#1C1C1F] border-gray-800 text-gray-200 hover:border-gray-700 transition-colors">
                                 <SelectValue />
                             </SelectTrigger>

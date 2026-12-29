@@ -1,6 +1,7 @@
 import Header from "@/components/Header";
 import { auth } from "@/lib/better-auth/auth";
 import { headers } from "next/headers";
+import Link from "next/link";
 import Footer from "@/components/Footer";
 
 const Layout = async ({ children }: { children: React.ReactNode }) => {
@@ -14,7 +15,7 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
         <main className="min-h-screen text-gray-400">
             {user ? <Header user={user} /> : (
                 <header className="container flex items-center justify-between py-5">
-                    <a href="/" className="text-xl font-bold text-white">OpenStock</a>
+                    <Link href="/" className="text-xl font-bold text-white">OpenStock</Link>
                     <nav className="flex gap-4 text-sm">
                         <a href="/sign-in" className="hover:text-white">Sign in</a>
                         <a href="/sign-up" className="hover:text-white">Create free account</a>

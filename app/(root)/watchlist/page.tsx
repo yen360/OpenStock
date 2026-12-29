@@ -10,6 +10,7 @@ import AlertsPanel from '@/components/watchlist/AlertsPanel';
 import NewsGrid from '@/components/watchlist/NewsGrid';
 import SearchCommand from '@/components/SearchCommand';
 import { Loader2 } from 'lucide-react';
+import type { WatchlistItem } from '@/database/models/watchlist.model';
 
 export default async function WatchlistPage() {
     const session = await auth.api.getSession({
@@ -27,7 +28,7 @@ export default async function WatchlistPage() {
         getNews() // Initial news fetch
     ]);
 
-    const watchlistSymbols = watchlistItems.map((item: any) => item.symbol);
+    const watchlistSymbols = watchlistItems.map((item: WatchlistItem) => item.symbol);
 
     // Fallback news if watchlist has items
     const relevantNews = watchlistSymbols.length > 0 ? await getNews(watchlistSymbols) : news;
