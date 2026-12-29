@@ -27,6 +27,8 @@ const ForgotPasswordPage = () => {
     });
 
     const [captchaToken, setCaptchaToken] = useState('');
+    const [captchaKey, setCaptchaKey] = useState(0);
+    const captchaRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
     const onSubmit = async (data: ForgotPasswordFormData) => {
         try {
             const { error } = await authClient.requestPasswordReset({
@@ -34,6 +36,8 @@ const ForgotPasswordPage = () => {
                 redirectTo: '/reset-password',
                 fetchOptions: { headers: { 'x-captcha-response': captchaToken } },
             });
+            setCaptchaToken('');
+            setCaptchaKey((k) => k + 1);
 
             if (!error) {
                 toast.success('If an account exists for that email, a reset link has been sent.');
@@ -73,8 +77,8 @@ const ForgotPasswordPage = () => {
                     }}
                 />
 
-                <TurnstileWidget onToken={setCaptchaToken} />
-                <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full mt-5">
+                <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />
+                <Button type="submit" disabled={isSubmitting || (captchaRequired && !captchaToken)} className="yellow-btn w-full mt-5">
                     {isSubmitting ? 'Sending reset link' : 'Send reset link'}
                 </Button>
 

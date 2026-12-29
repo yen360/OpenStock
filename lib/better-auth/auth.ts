@@ -24,11 +24,11 @@ const createAuth = async () => {
     // Per-address mail throttle: IP limits don't stop mail-bombing one
     // inbox from many IPs (and burning the Gmail quota resets rely on).
     // Max 3 auth emails per address per hour across all kinds.
-    const mailAllowed = async (email: string): Promise<boolean> => {
+    const mailAllowed = async (kind: string, email: string): Promise<boolean> => {
         try {
             const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
             const result = await database.collection('mailThrottle').findOneAndUpdate(
-                { _id: email.toLowerCase() as never },
+                { _id: `${kind}:${email.toLowerCase()}` as never },
                 [
                     {
                         $set: {
@@ -80,7 +80,7 @@ const createAuth = async () => {
                 // is sent, without making the response wait on SMTP.
                 after(async () => {
                     try {
-                        if (!(await mailAllowed(user.email))) return;
+                        if (!(await mailAllowed('reset', user.email))) return;
                         await sendPasswordResetEmail({
                             email: user.email,
                             name: user.name,
@@ -94,7 +94,7 @@ const createAuth = async () => {
             onExistingUserSignUp: async ({ user }) => {
                 after(async () => {
                     try {
-                        if (!(await mailAllowed(user.email))) return;
+                        if (!(await mailAllowed('notice', user.email))) return;
                         await sendExistingAccountEmail({
                             email: user.email,
                             name: user.name,
@@ -128,7 +128,7 @@ const createAuth = async () => {
             sendVerificationEmail: async ({ user, url }) => {
                 after(async () => {
                     try {
-                        if (!(await mailAllowed(user.email))) return;
+                        if (!(await mailAllowed('verify', user.email))) return;
                         await sendVerificationEmail({
                             email: user.email,
                             name: user.name,
@@ -182,6 +182,17 @@ const createAuth = async () => {
             },
         },
         databaseHooks: {
+            user: {
+                create: {
+                    before: async (user) => ({
+                        data: {
+                            ...user,
+                            image: user.image ?? null,
+                            name: typeof user.name === 'string' ? user.name.slice(0, 100) : user.name,
+                        },
+                    }),
+                },
+            },
             session: {
                 create: {
                     after: async (session) => {

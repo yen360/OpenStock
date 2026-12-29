@@ -17,11 +17,11 @@ export const sendExistingAccountEmail = async (
         throw new Error('Email credentials not configured');
     }
 
-    const firstName = name?.trim().split(' ')[0] || 'there';
+    const firstName = verified ? (name?.trim().split(/\s+/)[0]?.slice(0, 50) || 'there') : 'there';
     const base = 'https://my-openstock.vercel.app';
     const guidance = verified
         ? 'An account with this email already exists. If that was you, just sign in. If it was not you, no action is needed — your password was not changed.'
-        : 'An unverified account with this email already exists. If that was you, sign in and we will send a fresh verification link. If you did not create it, reset the password to claim the account, or ignore this email and the account stays unverified.';
+        : 'An unverified account with this email already exists. If that was you, sign in and we will send a fresh verification link. If you did not create it, reset the password to claim the account, or ignore this email and the account stays unverified. Do not click any earlier verification link for this account — it would activate a password you did not set.';
     const actionUrl = verified ? `${base}/sign-in` : `${base}/forgot-password`;
     const actionLabel = verified ? 'Sign in' : 'Reset password';
 
