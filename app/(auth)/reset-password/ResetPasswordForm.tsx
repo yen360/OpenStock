@@ -64,7 +64,9 @@ const ResetPasswordForm = () => {
             }
 
             toast.error('Password reset failed', {
-                description: 'Reset link is invalid or expired.',
+                description: error.status === 429
+                    ? 'Too many attempts. Please wait a minute and try again.'
+                    : 'Reset link is invalid or expired.',
             });
         } catch (error) {
             toast.error('Password reset failed', {

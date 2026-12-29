@@ -51,7 +51,7 @@ const SignUp = () => {
                     investmentGoals: data.investmentGoals,
                     riskTolerance: data.riskTolerance,
                     preferredIndustry: data.preferredIndustry,
-                }).catch(() => undefined);
+                }).catch((onboardingError) => console.error('Onboarding failed', onboardingError));
                 router.push('/');
                 router.refresh();
                 return;

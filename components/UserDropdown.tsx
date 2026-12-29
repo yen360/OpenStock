@@ -19,8 +19,13 @@ const UserDropdown = ({ user, initialStocks }: {user: User, initialStocks: Stock
     const router = useRouter();
 
     const handleSignOut = async () => {
-        await authClient.signOut();
+        const { error } = await authClient.signOut();
+        if (error) {
+            console.error('Sign out failed', error);
+            return;
+        }
         router.push("/sign-in");
+        router.refresh();
     }
 
     return (

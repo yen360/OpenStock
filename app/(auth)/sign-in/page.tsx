@@ -37,7 +37,9 @@ const SignIn = () => {
                 return;
             }
             toast.error('Sign in failed', {
-                description: 'Invalid email or password.',
+                description: error.status === 429
+                    ? 'Too many attempts. Please wait a minute and try again.'
+                    : 'Invalid email or password.',
             });
         } catch (e) {
             console.error(e);

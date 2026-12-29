@@ -115,6 +115,7 @@ describe('onboarding action', () => {
         authApi.getSession.mockResolvedValue({ user: { id: 'u1', email: 'a@example.com', name: 'Test User' } });
         await expect(completeOnboarding(profile)).resolves.toMatchObject({ success: true });
         expect(sendEvent).toHaveBeenCalledWith({
+            id: 'app/user.created/u1',
             name: 'app/user.created',
             data: { email: 'a@example.com', name: 'Test User', ...profile },
         });

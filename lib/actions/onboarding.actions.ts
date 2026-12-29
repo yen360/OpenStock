@@ -26,6 +26,9 @@ export const completeOnboarding = async (data: {
 
     try {
         await inngest.send({
+            // Per-user id: Inngest dedupes for 24h, so replaying this
+            // action cannot re-trigger welcome mail / Kit tagging.
+            id: `app/user.created/${user.id}`,
             name: 'app/user.created',
             data: {
                 email: user.email,
