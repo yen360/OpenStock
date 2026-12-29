@@ -9,6 +9,8 @@ import { INVESTMENT_GOALS, PASSWORD_VALIDATION, PREFERRED_INDUSTRIES, RISK_TOLER
 import { CountrySelectField } from "@/components/forms/CountrySelectField";
 import FooterLink from "@/components/forms/FooterLink";
 import { authClient } from "@/lib/better-auth/client";
+import TurnstileWidget from "@/components/forms/TurnstileWidget";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import OpenDevSocietyBranding from "@/components/OpenDevSocietyBranding";
@@ -36,6 +38,9 @@ const SignUp = () => {
     },);
 
     const passwordValue = watch('password');
+    const [captchaToken, setCaptchaToken] = useState('');
+    const [captchaKey, setCaptchaKey] = useState(0);
+    const captchaRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
     const onSubmit = async (data: SignUpFormData) => {
         try {
@@ -48,7 +53,10 @@ const SignUp = () => {
                 riskTolerance: data.riskTolerance,
                 preferredIndustry: data.preferredIndustry,
                 callbackURL: '/sign-in',
+                fetchOptions: { headers: { 'x-captcha-response': captchaToken } },
             });
+            setCaptchaToken('');
+            setCaptchaKey((k) => k + 1);
             if (!error) {
                 router.push('/check-email');
                 return;
@@ -144,7 +152,8 @@ const SignUp = () => {
                     required
                 />
 
-                <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full mt-5">
+                <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />
+                <Button type="submit" disabled={isSubmitting || (captchaRequired && !captchaToken)} className="yellow-btn w-full mt-5">
                     {isSubmitting ? 'Creating Account' : 'Start Your Investing Journey'}
                 </Button>
 
