@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
-import { Trash2, TrendingUp, Bell } from "lucide-react";
+import { Trash2, Bell } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { deleteAlert } from "@/lib/actions/alert.actions";
+import type { SerializedAlert } from "@/database/models/alert.model";
 import { toast } from "sonner";
 
 interface AlertsPanelProps {
-    alerts: any[];
+    alerts: SerializedAlert[];
     onRefresh?: () => void;
 }
 

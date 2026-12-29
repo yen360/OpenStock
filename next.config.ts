@@ -36,8 +36,7 @@ const nextConfig: NextConfig = {
         ];
     },
     eslint: {
-        // TODO: remove once the 27 lint errors are fixed.
-        // Lint is not enforced anywhere until .github/workflows/ci.yml is added.
+        // Lint runs in CI (.github/workflows/ci.yml), so it doesn't block builds.
         ignoreDuringBuilds: true,
     },
 };
