@@ -23,11 +23,10 @@ const nextConfig: NextConfig = {
         ],
     },
     eslint: {
+        // TODO: remove once the 27 lint errors are fixed.
+        // Lint is not enforced anywhere until .github/workflows/ci.yml is added.
         ignoreDuringBuilds: true,
     },
-    typescript: {
-        ignoreBuildErrors: true,
-    }
 };
 
 export default nextConfig;
