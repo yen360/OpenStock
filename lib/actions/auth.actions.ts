@@ -10,7 +10,7 @@ export const signUpWithEmail = async ({ email, password, fullName, country, inve
 
         if (response) {
             try {
-                console.log('📤 Sending Inngest event: app/user.created for', email);
+                console.log('📤 Sending Inngest event: app/user.created');
                 await inngest.send({
                     name: 'app/user.created',
                     data: { email, name: fullName, country, investmentGoals, riskTolerance, preferredIndustry }
