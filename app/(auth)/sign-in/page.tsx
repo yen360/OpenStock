@@ -9,10 +9,18 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OpenDevSocietyBranding from "@/components/OpenDevSocietyBranding";
-import React from "react";
+import React, { useEffect } from "react";
 
 const SignIn = () => {
     const router = useRouter()
+    useEffect(() => {
+        const error = new URLSearchParams(window.location.search).get('error');
+        if (error === 'TOKEN_EXPIRED' || error === 'INVALID_TOKEN') {
+            toast.error('Verification link expired', {
+                description: 'Sign in and we will send you a fresh link.',
+            });
+        }
+    }, []);
     const {
         register,
         handleSubmit,
@@ -39,7 +47,9 @@ const SignIn = () => {
             toast.error('Sign in failed', {
                 description: error.status === 429
                     ? 'Too many attempts. Please wait a minute and try again.'
-                    : 'Invalid email or password.',
+                    : error.code === 'EMAIL_NOT_VERIFIED'
+                        ? 'Please verify your email first — we just sent you a new link.'
+                        : 'Invalid email or password.',
             });
         } catch (e) {
             console.error(e);

@@ -9,7 +9,6 @@ import { INVESTMENT_GOALS, PASSWORD_VALIDATION, PREFERRED_INDUSTRIES, RISK_TOLER
 import { CountrySelectField } from "@/components/forms/CountrySelectField";
 import FooterLink from "@/components/forms/FooterLink";
 import { authClient } from "@/lib/better-auth/client";
-import { completeOnboarding } from "@/lib/actions/onboarding.actions";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import OpenDevSocietyBranding from "@/components/OpenDevSocietyBranding";
@@ -44,16 +43,14 @@ const SignUp = () => {
                 email: data.email,
                 password: data.password,
                 name: data.fullName,
+                country: data.country,
+                investmentGoals: data.investmentGoals,
+                riskTolerance: data.riskTolerance,
+                preferredIndustry: data.preferredIndustry,
+                callbackURL: '/sign-in',
             });
             if (!error) {
-                await completeOnboarding({
-                    country: data.country,
-                    investmentGoals: data.investmentGoals,
-                    riskTolerance: data.riskTolerance,
-                    preferredIndustry: data.preferredIndustry,
-                }).catch((onboardingError) => console.error('Onboarding failed', onboardingError));
-                router.push('/');
-                router.refresh();
+                router.push('/check-email');
                 return;
             }
             toast.error('Sign up failed', {

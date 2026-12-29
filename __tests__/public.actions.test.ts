@@ -24,7 +24,6 @@ vi.mock('@/database/mongoose', () => ({
 }));
 
 import { getStockSentimentInsights } from '@/lib/actions/adanos.actions';
-import { completeOnboarding } from '@/lib/actions/onboarding.actions';
 import { getCompanyProfile, getNews, getQuote, getWatchlistData, searchStocks } from '@/lib/actions/finnhub.actions';
 
 const untyped = (value: unknown) => value as never;
@@ -84,40 +83,5 @@ describe('market data actions', () => {
         vi.stubEnv('ADANOS_API_KEY', 'test-key');
         await getStockSentimentInsights('TSLA', untyped(operator));
         expect(String(fetchMock.mock.calls[0][0])).toContain('days=7');
-    });
-});
-
-describe('onboarding action', () => {
-    const profile = {
-        country: 'SG',
-        investmentGoals: 'Growth',
-        riskTolerance: 'Medium',
-        preferredIndustry: 'Technology',
-    };
-
-    it('requires a session', async () => {
-        authApi.getSession.mockResolvedValue(null);
-        await expect(completeOnboarding(profile)).rejects.toThrow('Unauthorized');
-        expect(sendEvent).not.toHaveBeenCalled();
-    });
-
-    it('rejects non-string fields before sending the event', async () => {
-        authApi.getSession.mockResolvedValue({ user: { id: 'u1', email: 'a@example.com', name: 'Test User' } });
-        for (const field of Object.keys(profile)) {
-            await expect(
-                completeOnboarding({ ...profile, [field]: operator } as never),
-            ).rejects.toThrow();
-        }
-        expect(sendEvent).not.toHaveBeenCalled();
-    });
-
-    it('sends the event with identity from the session, not the browser', async () => {
-        authApi.getSession.mockResolvedValue({ user: { id: 'u1', email: 'a@example.com', name: 'Test User' } });
-        await expect(completeOnboarding(profile)).resolves.toMatchObject({ success: true });
-        expect(sendEvent).toHaveBeenCalledWith({
-            id: 'app/user.created/u1',
-            name: 'app/user.created',
-            data: { email: 'a@example.com', name: 'Test User', ...profile },
-        });
     });
 });

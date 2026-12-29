@@ -3,8 +3,11 @@ import {mongodbAdapter} from "better-auth/adapters/mongodb";
 import {connectToDatabase} from "@/database/mongoose";
 import {nextCookies} from "better-auth/next-js";
 import { sendPasswordResetEmail } from "@/lib/nodemailer/reset-password";
+import { sendVerificationEmail } from "@/lib/nodemailer/verify-email";
+import { inngest } from "@/lib/inngest/client";
 import { after } from "next/server";
 import { ObjectId } from "mongodb";
+import { z } from "zod";
 
 
 const createAuth = async () => {
@@ -32,8 +35,8 @@ const createAuth = async () => {
         ].filter((origin): origin is string => Boolean(origin)),
         emailAndPassword: {
             enabled: true,
-            disableSignUp: true, // paused until public-launch auth work lands
-            requireEmailVerification: false,
+            disableSignUp: false, // soft launch: verification required below
+            requireEmailVerification: true,
             minPasswordLength: 8,
             maxPasswordLength: 128,
             autoSignIn: true,
@@ -52,6 +55,67 @@ const createAuth = async () => {
                     }
                 });
             },
+            // Enumeration protection: fake sign-up response must look like
+            // a real one (24-char ObjectId, image null, profile fields).
+            customSyntheticUser: ({ coreFields, additionalFields }) => ({
+                ...coreFields,
+                ...additionalFields,
+                id: new ObjectId().toHexString(),
+            }),
+        },
+        user: {
+            additionalFields: {
+                country: { type: "string", required: false, input: true, validator: { input: z.string().regex(/^[A-Z]{2}$/) } },
+                investmentGoals: { type: "string", required: false, input: true, validator: { input: z.enum(['Growth', 'Income', 'Balanced', 'Conservative']) } },
+                riskTolerance: { type: "string", required: false, input: true, validator: { input: z.enum(['Low', 'Medium', 'High']) } },
+                preferredIndustry: { type: "string", required: false, input: true, validator: { input: z.enum(['Technology', 'Healthcare', 'Finance', 'Energy', 'Consumer Goods']) } },
+            },
+        },
+        emailVerification: {
+            sendOnSignUp: true,
+            sendOnSignIn: true,
+            autoSignInAfterVerification: true,
+            sendVerificationEmail: async ({ user, url }) => {
+                after(async () => {
+                    try {
+                        await sendVerificationEmail({
+                            email: user.email,
+                            name: user.name,
+                            verifyUrl: url,
+                        });
+                    } catch (error) {
+                        console.error('Failed to send verification email:', error);
+                    }
+                });
+            },
+            // Welcome email + Kit tagging only after the address is proven.
+            afterEmailVerification: async (user) => {
+                const profile = user as typeof user & {
+                    country?: string;
+                    investmentGoals?: string;
+                    riskTolerance?: string;
+                    preferredIndustry?: string;
+                };
+                if (!profile.country && !profile.investmentGoals) {
+                    return; // pre-existing account verifying late: no welcome
+                }
+                try {
+                    await inngest.send({
+                        id: `app/user.created/${user.id}`,
+                        name: 'app/user.created',
+                        data: {
+                            email: user.email,
+                            name: user.name,
+                            country: profile.country ?? 'SG',
+                            investmentGoals: profile.investmentGoals ?? 'Growth',
+                            riskTolerance: profile.riskTolerance ?? 'Medium',
+                            preferredIndustry: profile.preferredIndustry ?? 'Technology',
+                        },
+                    });
+                } catch (error) {
+                    console.error('Failed to send onboarding event:', error);
+                }
+            },
         },
         rateLimit: {
             enabled: true,
@@ -63,6 +127,7 @@ const createAuth = async () => {
                 "/sign-up/email": { window: 60, max: 5 },
                 "/request-password-reset": { window: 60, max: 5 },
                 "/reset-password": { window: 60, max: 10 },
+                "/send-verification-email": { window: 60, max: 5 },
             },
         },
         databaseHooks: {
