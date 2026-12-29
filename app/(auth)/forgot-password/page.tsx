@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import InputField from '@/components/forms/InputField';
 import FooterLink from '@/components/forms/FooterLink';
 import OpenDevSocietyBranding from '@/components/OpenDevSocietyBranding';
 import { authClient } from '@/lib/better-auth/client';
+import TurnstileWidget from '@/components/forms/TurnstileWidget';
 
 type ForgotPasswordFormData = {
     email: string;
@@ -25,11 +26,13 @@ const ForgotPasswordPage = () => {
         mode: 'onBlur',
     });
 
+    const [captchaToken, setCaptchaToken] = useState('');
     const onSubmit = async (data: ForgotPasswordFormData) => {
         try {
             const { error } = await authClient.requestPasswordReset({
                 email: data.email,
                 redirectTo: '/reset-password',
+                fetchOptions: { headers: { 'x-captcha-response': captchaToken } },
             });
 
             if (!error) {
@@ -70,6 +73,7 @@ const ForgotPasswordPage = () => {
                     }}
                 />
 
+                <TurnstileWidget onToken={setCaptchaToken} />
                 <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full mt-5">
                     {isSubmitting ? 'Sending reset link' : 'Send reset link'}
                 </Button>

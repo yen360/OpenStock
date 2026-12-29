@@ -2,8 +2,10 @@ import { betterAuth } from "better-auth";
 import {mongodbAdapter} from "better-auth/adapters/mongodb";
 import {connectToDatabase} from "@/database/mongoose";
 import {nextCookies} from "better-auth/next-js";
+import {captcha} from "better-auth/plugins";
 import { sendPasswordResetEmail } from "@/lib/nodemailer/reset-password";
 import { sendVerificationEmail } from "@/lib/nodemailer/verify-email";
+import { sendExistingAccountEmail } from "@/lib/nodemailer/existing-account";
 import { inngest } from "@/lib/inngest/client";
 import { after } from "next/server";
 import { ObjectId } from "mongodb";
@@ -18,6 +20,39 @@ const createAuth = async () => {
     if (!db || !database) {
         throw new Error("MongoDB connection not found!");
     }
+
+    // Per-address mail throttle: IP limits don't stop mail-bombing one
+    // inbox from many IPs (and burning the Gmail quota resets rely on).
+    // Max 3 auth emails per address per hour across all kinds.
+    const mailAllowed = async (email: string): Promise<boolean> => {
+        try {
+            const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+            const result = await database.collection('mailThrottle').findOneAndUpdate(
+                { _id: email.toLowerCase() as never },
+                [
+                    {
+                        $set: {
+                            count: {
+                                $cond: [
+                                    { $gt: ['$windowStart', hourAgo] },
+                                    { $add: [{ $ifNull: ['$count', 0] }, 1] },
+                                    1,
+                                ],
+                            },
+                            windowStart: {
+                                $cond: [{ $gt: ['$windowStart', hourAgo] }, '$windowStart', new Date()],
+                            },
+                        },
+                    },
+                ],
+                { upsert: true, returnDocument: 'after' },
+            );
+            return (result?.count ?? 1) <= 3;
+        } catch (error) {
+            console.error('Mail throttle check failed, allowing:', error);
+            return true;
+        }
+    };
 
     return betterAuth({
         database: mongodbAdapter(database),
@@ -45,6 +80,7 @@ const createAuth = async () => {
                 // is sent, without making the response wait on SMTP.
                 after(async () => {
                     try {
+                        if (!(await mailAllowed(user.email))) return;
                         await sendPasswordResetEmail({
                             email: user.email,
                             name: user.name,
@@ -52,6 +88,20 @@ const createAuth = async () => {
                         });
                     } catch (error) {
                         console.error('Failed to send password reset email:', error);
+                    }
+                });
+            },
+            onExistingUserSignUp: async ({ user }) => {
+                after(async () => {
+                    try {
+                        if (!(await mailAllowed(user.email))) return;
+                        await sendExistingAccountEmail({
+                            email: user.email,
+                            name: user.name,
+                            verified: user.emailVerified,
+                        });
+                    } catch (error) {
+                        console.error('Failed to send existing-account email:', error);
                     }
                 });
             },
@@ -78,6 +128,7 @@ const createAuth = async () => {
             sendVerificationEmail: async ({ user, url }) => {
                 after(async () => {
                     try {
+                        if (!(await mailAllowed(user.email))) return;
                         await sendVerificationEmail({
                             email: user.email,
                             name: user.name,
@@ -146,7 +197,17 @@ const createAuth = async () => {
                 },
             },
         },
-        plugins: [nextCookies()],
+        plugins: [
+            nextCookies(),
+            // Active only once TURNSTILE_SECRET_KEY is set in Vercel.
+            ...(process.env.TURNSTILE_SECRET_KEY
+                ? [captcha({
+                    provider: 'cloudflare-turnstile' as const,
+                    secretKey: process.env.TURNSTILE_SECRET_KEY,
+                    endpoints: ['/sign-up/email', '/request-password-reset'],
+                })]
+                : []),
+        ],
 
     });
 }

@@ -9,6 +9,8 @@ import { INVESTMENT_GOALS, PASSWORD_VALIDATION, PREFERRED_INDUSTRIES, RISK_TOLER
 import { CountrySelectField } from "@/components/forms/CountrySelectField";
 import FooterLink from "@/components/forms/FooterLink";
 import { authClient } from "@/lib/better-auth/client";
+import TurnstileWidget from "@/components/forms/TurnstileWidget";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import OpenDevSocietyBranding from "@/components/OpenDevSocietyBranding";
@@ -36,6 +38,7 @@ const SignUp = () => {
     },);
 
     const passwordValue = watch('password');
+    const [captchaToken, setCaptchaToken] = useState('');
 
     const onSubmit = async (data: SignUpFormData) => {
         try {
@@ -48,6 +51,7 @@ const SignUp = () => {
                 riskTolerance: data.riskTolerance,
                 preferredIndustry: data.preferredIndustry,
                 callbackURL: '/sign-in',
+                fetchOptions: { headers: { 'x-captcha-response': captchaToken } },
             });
             if (!error) {
                 router.push('/check-email');
@@ -144,6 +148,7 @@ const SignUp = () => {
                     required
                 />
 
+                <TurnstileWidget onToken={setCaptchaToken} />
                 <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full mt-5">
                     {isSubmitting ? 'Creating Account' : 'Start Your Investing Journey'}
                 </Button>
