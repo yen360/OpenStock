@@ -12,7 +12,15 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
 
     return (
         <main className="min-h-screen text-gray-400">
-            {user && <Header user={user} />}
+            {user ? <Header user={user} /> : (
+                <header className="container flex items-center justify-between py-5">
+                    <a href="/" className="text-xl font-bold text-white">OpenStock</a>
+                    <nav className="flex gap-4 text-sm">
+                        <a href="/sign-in" className="hover:text-white">Sign in</a>
+                        <a href="/sign-up" className="hover:text-white">Create free account</a>
+                    </nav>
+                </header>
+            )}
 
             <div className="container py-10">
                 {children}

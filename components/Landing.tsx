@@ -15,8 +15,8 @@ const FEATURES = [
         text: 'Heatmaps, market quotes and top stories to see what is moving before you act.',
     },
     {
-        title: 'Weekly summary',
-        text: 'A short weekly email on your watchlist — opt in when you sign up, unsubscribe anytime.',
+        title: 'Weekly market news',
+        text: 'A weekly market-news email, included when you sign up. Unsubscribe anytime.',
     },
 ];
 
@@ -28,7 +28,7 @@ export default function Landing() {
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-gray-400">
                 OpenStock is a free, open-source stock tracker. Build a watchlist,
-                get price alerts, and read a weekly summary — no subscription,
+                get price alerts, and read weekly market news — no subscription,
                 no ads, no selling your data.
             </p>
             <div className="mt-8 flex justify-center gap-4">

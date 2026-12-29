@@ -17,11 +17,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://my-openstock.vercel.app"),
   title: "OpenStock — free stock tracker and price alerts",
-  description: "OpenStock is a free, open-source stock tracker. Build a watchlist, set price alerts, and get a weekly summary — no subscription, no ads.",
+  description: "OpenStock is a free, open-source stock tracker. Build a watchlist, set price alerts, and get weekly market news — no subscription, no ads.",
   openGraph: {
     title: "OpenStock — free stock tracker and price alerts",
-    description: "Build a watchlist, set price alerts, and get a weekly summary. Free and open source.",
-    url: "https://my-openstock.vercel.app",
+    description: "Build a watchlist, set price alerts, and get weekly market news. Free and open source.",
     siteName: "OpenStock",
     images: ["/assets/images/dashboard.png"],
     type: "website",
@@ -29,7 +28,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "OpenStock — free stock tracker and price alerts",
-    description: "Build a watchlist, set price alerts, and get a weekly summary. Free and open source.",
+    description: "Build a watchlist, set price alerts, and get weekly market news. Free and open source.",
     images: ["/assets/images/dashboard.png"],
   },
 };
