@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import InputField from '@/components/forms/InputField';
 import FooterLink from '@/components/forms/FooterLink';
-import { signInWithEmail } from "@/lib/actions/auth.actions";
+import { authClient } from "@/lib/better-auth/client";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,13 +27,17 @@ const SignIn = () => {
 
     const onSubmit = async (data: SignInFormData) => {
         try {
-            const result = await signInWithEmail(data);
-            if (result.success) {
+            const { error } = await authClient.signIn.email({
+                email: data.email,
+                password: data.password,
+            });
+            if (!error) {
                 router.push('/');
+                router.refresh();
                 return;
             }
             toast.error('Sign in failed', {
-                description: result.error ?? 'Invalid email or password.',
+                description: 'Invalid email or password.',
             });
         } catch (e) {
             console.error(e);

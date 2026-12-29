@@ -3,6 +3,8 @@ import {mongodbAdapter} from "better-auth/adapters/mongodb";
 import {connectToDatabase} from "@/database/mongoose";
 import {nextCookies} from "better-auth/next-js";
 import { sendPasswordResetEmail } from "@/lib/nodemailer/reset-password";
+import { after } from "next/server";
+import { ObjectId } from "mongodb";
 
 
 const createAuth = async () => {
@@ -26,13 +28,47 @@ const createAuth = async () => {
             maxPasswordLength: 128,
             autoSignIn: true,
             sendResetPassword: async ({ user, url }) => {
-                void sendPasswordResetEmail({
-                    email: user.email,
-                    name: user.name,
-                    resetUrl: url,
-                }).catch((error) => {
-                    console.error('Failed to queue password reset email:', error);
+                // after() keeps the serverless function alive until the mail
+                // is sent, without making the response wait on SMTP.
+                after(async () => {
+                    try {
+                        await sendPasswordResetEmail({
+                            email: user.email,
+                            name: user.name,
+                            resetUrl: url,
+                        });
+                    } catch (error) {
+                        console.error('Failed to send password reset email:', error);
+                    }
                 });
+            },
+        },
+        rateLimit: {
+            enabled: true,
+            storage: "database",
+            window: 60,
+            max: 100,
+            customRules: {
+                "/sign-in/email": { window: 60, max: 10 },
+                "/sign-up/email": { window: 60, max: 5 },
+                "/request-password-reset": { window: 60, max: 5 },
+                "/reset-password": { window: 60, max: 10 },
+            },
+        },
+        databaseHooks: {
+            session: {
+                create: {
+                    after: async (session) => {
+                        try {
+                            await database.collection('user').updateOne(
+                                { _id: new ObjectId(session.userId) },
+                                { $set: { lastActiveAt: new Date() } },
+                            );
+                        } catch (error) {
+                            console.error('Failed to update lastActiveAt:', error);
+                        }
+                    },
+                },
             },
         },
         plugins: [nextCookies()],

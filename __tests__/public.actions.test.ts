@@ -24,12 +24,7 @@ vi.mock('@/database/mongoose', () => ({
 }));
 
 import { getStockSentimentInsights } from '@/lib/actions/adanos.actions';
-import {
-    requestPasswordResetEmail,
-    resetPasswordWithToken,
-    signInWithEmail,
-    signUpWithEmail,
-} from '@/lib/actions/auth.actions';
+import { completeOnboarding } from '@/lib/actions/onboarding.actions';
 import { getCompanyProfile, getNews, getQuote, getWatchlistData, searchStocks } from '@/lib/actions/finnhub.actions';
 
 const untyped = (value: unknown) => value as never;
@@ -92,52 +87,36 @@ describe('market data actions', () => {
     });
 });
 
-describe('auth actions', () => {
-    const signUp = {
-        email: 'a@example.com',
-        password: 'Passw0rd1',
-        fullName: 'Test User',
+describe('onboarding action', () => {
+    const profile = {
         country: 'SG',
         investmentGoals: 'Growth',
         riskTolerance: 'Medium',
         preferredIndustry: 'Technology',
     };
 
-    it('reject non-string fields before calling better-auth', async () => {
-        vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
-        vi.stubEnv('NODEMAILER_PASSWORD', 'test');
-
-        for (const field of Object.keys(signUp)) {
-            await expect(signUpWithEmail({ ...signUp, [field]: operator })).resolves.toMatchObject({ success: false });
-        }
-        await expect(signInWithEmail(untyped({ email: operator, password: 'x' }))).resolves.toMatchObject({ success: false });
-        await expect(signInWithEmail(untyped(null))).resolves.toMatchObject({ success: false });
-        await expect(requestPasswordResetEmail(untyped({ email: operator }))).resolves.toMatchObject({ success: false });
-        await expect(
-            resetPasswordWithToken(untyped({ token: operator, newPassword: 'Passw0rd1' })),
-        ).resolves.toMatchObject({ success: false });
-
-        expect(authApi.signUpEmail).not.toHaveBeenCalled();
-        expect(authApi.signInEmail).not.toHaveBeenCalled();
-        expect(authApi.requestPasswordReset).not.toHaveBeenCalled();
-        expect(authApi.resetPassword).not.toHaveBeenCalled();
+    it('requires a session', async () => {
+        authApi.getSession.mockResolvedValue(null);
+        await expect(completeOnboarding(profile)).rejects.toThrow('Unauthorized');
         expect(sendEvent).not.toHaveBeenCalled();
     });
 
-    it('still sign up with valid data', async () => {
-        authApi.signUpEmail.mockResolvedValue({ user: { email: signUp.email } });
-        await expect(signUpWithEmail(signUp)).resolves.toMatchObject({ success: true });
-        expect(authApi.signUpEmail).toHaveBeenCalledWith({
-            body: { email: signUp.email, password: signUp.password, name: signUp.fullName },
-        });
-        expect(sendEvent).toHaveBeenCalledTimes(1);
+    it('rejects non-string fields before sending the event', async () => {
+        authApi.getSession.mockResolvedValue({ user: { id: 'u1', email: 'a@example.com', name: 'Test User' } });
+        for (const field of Object.keys(profile)) {
+            await expect(
+                completeOnboarding({ ...profile, [field]: operator } as never),
+            ).rejects.toThrow();
+        }
+        expect(sendEvent).not.toHaveBeenCalled();
     });
 
-    it('record sign-in activity against the authenticated account', async () => {
-        authApi.signInEmail.mockResolvedValue({ user: { email: 'a@example.com' } });
-        await expect(signInWithEmail({ email: 'A@Example.com', password: 'Passw0rd1' })).resolves.toMatchObject({
-            success: true,
+    it('sends the event with identity from the session, not the browser', async () => {
+        authApi.getSession.mockResolvedValue({ user: { id: 'u1', email: 'a@example.com', name: 'Test User' } });
+        await expect(completeOnboarding(profile)).resolves.toMatchObject({ success: true });
+        expect(sendEvent).toHaveBeenCalledWith({
+            name: 'app/user.created',
+            data: { email: 'a@example.com', name: 'Test User', ...profile },
         });
-        expect(updateOne).toHaveBeenCalledWith({ email: 'a@example.com' }, expect.anything());
     });
 });
