@@ -72,15 +72,3 @@ export async function deleteAlert(alertId: string) {
     }
 }
 
-// Toggle alert active status (optional utility)
-export async function toggleAlert(alertId: string, active: boolean) {
-    try {
-        await connectToDatabase();
-        await Alert.findByIdAndUpdate(alertId, { active });
-        revalidatePath('/watchlist');
-        return { success: true };
-    } catch (error) {
-        console.error('Error toggling alert:', error);
-        throw new Error('Failed to update alert');
-    }
-}

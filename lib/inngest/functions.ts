@@ -2,8 +2,6 @@ import { inngest } from "@/lib/inngest/client";
 import { NonRetriableError } from "inngest";
 import { NEWS_SUMMARY_EMAIL_PROMPT, PERSONALIZED_WELCOME_EMAIL_PROMPT } from "@/lib/inngest/prompts";
 import { sendNewsSummaryEmail, sendWelcomeEmail } from "@/lib/nodemailer";
-import { getAllUsersForNewsEmail } from "@/lib/actions/user.actions";
-import { getWatchlistSymbolsByEmail } from "@/lib/actions/watchlist.actions";
 import { getNews } from "@/lib/actions/finnhub.actions";
 import { getFormattedTodayDate } from "@/lib/utils";
 import { callAIProviderWithFallback } from "@/lib/ai-provider";
@@ -36,9 +34,9 @@ export const sendSignUpEmail = inngest.createFunction(
                 const { data: { email, name } } = event;
                 // introText is already a plain string from the AI provider
 
-                console.log(`📧 Attempting to send welcome email to: ${email}`);
+                console.log('📧 Attempting to send welcome email');
                 const result = await sendWelcomeEmail({ email, name, intro: introText });
-                console.log(`✅ Welcome email sent successfully to: ${email}`);
+                console.log('✅ Welcome email sent successfully');
                 return result;
             } catch (error) {
                 console.error('❌ Error sending welcome email:', error);
@@ -110,14 +108,6 @@ export const sendWeeklyNewsSummary = inngest.createFunction(
                 console.log(`📋 Target Audience: Found ${subData.total_subscribers} total subscribers in Kit.`);
                 console.log(`✅ Confirmed (Active) Subscribers receiving email: ${confirmedCount}`);
 
-                // Log names/emails for the user to see in Inngest dashboard
-                if (subscriberList.length > 0) {
-                    console.log('--- Recipient List ---');
-                    subscriberList.forEach((s: any) => {
-                        console.log(`${s.email_address} (${s.first_name || 'No Name'}) - Status: ${s.state}`);
-                    });
-                    console.log('----------------------');
-                }
             } catch (e) {
                 console.warn("Could not list subscribers for logging:", e);
             }
@@ -205,9 +195,18 @@ export const sendWeeklyNewsSummary = inngest.createFunction(
             </html>
             `;
 
-            console.log(`📢 Sending Weekly News Broadcast to all subscribers`);
-            const broadcastResult = await kit.sendBroadcast(subject, content);
-            console.log("👉 Kit API Response:", JSON.stringify(broadcastResult, null, 2));
+            // Fail closed: broadcast only to the OpenStock tag, and only as a
+            // draft until KIT_BROADCAST_SEND_ENABLED=true is set after the
+            // draft audience has been verified in Kit.
+            const tagId = Number(process.env.KIT_SIGNUP_TAG_ID || '24061795');
+            const draftOnly = process.env.KIT_BROADCAST_SEND_ENABLED !== 'true';
+            console.log(`📢 Creating Weekly News Broadcast (${draftOnly ? 'draft' : 'scheduled send'}) for Kit tag ${tagId}`);
+            const broadcastResult = await kit.sendBroadcast(subject, content, { tagIds: [tagId], draftOnly });
+            console.log("👉 Kit broadcast created:", JSON.stringify({
+                id: broadcastResult?.broadcast?.id ?? null,
+                status: broadcastResult?.broadcast?.status ?? null,
+                draftOnly,
+            }));
             return { success: true, kitResponse: broadcastResult };
         })
 
@@ -372,174 +371,3 @@ export const checkStockAlerts = inngest.createFunction(
     }
 );
 
-export const checkInactiveUsers = inngest.createFunction(
-    { id: 'check-inactive-users' }, [{ cron: '0 10 * * *' }], // Run every day at 10 AM
-    async ({ step }) => {
-        // Step 1: Fetch Inactive Users
-        const inactiveUsers = await step.run('fetch-inactive-users', async () => {
-            const { connectToDatabase } = await import("@/database/mongoose");
-            const mongoose = await connectToDatabase();
-            const db = mongoose.connection.db;
-            if (!db) throw new Error("No DB Connection");
-
-            const thirtyDaysAgo = new Date();
-            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-            // Criteria:
-            // 1. lastActiveAt < 30 days ago OR (undefined and createdAt < 30 days ago)
-            // 2. lastReengagementSentAt < 30 days ago OR undefined (don't spam)
-            const users = await db.collection('user').find({
-                $and: [
-                    {
-                        $or: [
-                            { lastActiveAt: { $lt: thirtyDaysAgo } },
-                            { lastActiveAt: { $exists: false }, createdAt: { $lt: thirtyDaysAgo } }
-                        ]
-                    },
-                    {
-                        $or: [
-                            { lastReengagementSentAt: { $exists: false } },
-                            { lastReengagementSentAt: { $lt: thirtyDaysAgo } }
-                        ]
-                    }
-                ]
-            }, { projection: { email: 1, name: 1, _id: 1 } }).limit(50).toArray(); // Limit 50 per run for safety
-
-            return users.map(u => ({ email: u.email, name: u.name, id: u._id.toString() }));
-        });
-
-        if (inactiveUsers.length === 0) {
-            return { message: "No inactive users found." };
-        }
-
-        // Step 2: Send Emails
-        const results = await step.run('send-reengagement-emails', async () => {
-            const { kit } = await import("@/lib/kit");
-            const { connectToDatabase } = await import("@/database/mongoose");
-            const mongoose = await connectToDatabase();
-            const db = mongoose.connection.db;
-
-            const sent: string[] = [];
-
-            for (const user of inactiveUsers) {
-                if (!user.email) continue;
-
-                const firstName = user.name ? user.name.split(' ')[0] : 'Indiestocker';
-                const subject = `🔔 ${firstName}, opportunities are waiting for you`;
-
-                // --- HTML TEMPLATE (Teal) ---
-                const content = `
-                <!DOCTYPE html>
-                <html>
-                <body style="margin: 0; padding: 0; background-color: #000000; font-family: sans-serif; color: #ffffff;">
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="padding: 20px;">
-                        <tr>
-                            <td align="center">
-                                <div style="max-width: 600px; width: 100%; border: 2px dashed #20c997; border-radius: 4px; padding: 2px;">
-                                    <div style="background-color: #111; padding: 40px 30px; text-align: left;">
-                                        
-                                        <!-- Logo -->
-                                        <h2 style="margin: 0 0 30px 0; font-size: 24px; color: #ffffff; display: flex; align-items: center;">
-                                            <span style="color: #20c997; margin-right: 10px;">📊</span> OpenStock
-                                        </h2>
-
-                                        <!-- Title -->
-                                        <h1 style="margin: 0 0 20px 0; font-size: 28px; font-weight: 700; color: #ffffff;">We Miss You, ${firstName}</h1>
-
-                                        <p style="color: #cccccc; font-size: 16px; line-height: 1.6;">
-                                            Hi ${firstName},<br><br>
-                                            We noticed you haven't visited OpenStock in a while. The markets have been moving, and there might be some opportunities you don't want to miss!
-                                        </p>
-
-                                        <!-- Card -->
-                                        <div style="background-color: #1e1e1e; padding: 20px; border-radius: 8px; margin: 30px 0;">
-                                            <h3 style="color: #20c997; margin: 0 0 10px 0; font-size: 18px;">Market Update</h3>
-                                            <p style="color: #cccccc; margin: 0; font-size: 14px; line-height: 1.5;">
-                                                Markets have been active lately! Major indices have seen significant movements, and there might be opportunities in your tracked stocks that you don't want to miss.
-                                            </p>
-                                        </div>
-
-                                        <p style="color: #cccccc; font-size: 16px; line-height: 1.6; margin-bottom: 30px;">
-                                            Your watchlists are still active and ready to help you stay on top of your investments. Don't let market opportunities pass you by!
-                                        </p>
-
-                                        <!-- Button -->
-                                        <table border="0" cellspacing="0" cellpadding="0" width="100%">
-                                            <tr>
-                                                <td align="center">
-                                                    <a href="https://my-openstock.vercel.app" style="display: inline-block; background-color: #20c997; color: #000000; font-weight: bold; padding: 14px 30px; text-decoration: none; border-radius: 6px; font-size: 16px;">Return to Dashboard</a>
-                                                </td>
-                                            </tr>
-                                        </table>
-
-                                        <p style="margin-top: 40px; color: #666; font-size: 14px;">
-                                            Stay sharp,<br>OpenStock Team
-                                        </p>
-
-                                        <div style="margin-top: 40px; padding-top: 20px; border-top: 1px dashed #333; text-align: center; font-size: 12px; color: #666;">
-                                            <p>You received this because you are an OpenStock user.</p>
-                                            <a href="#" style="color: #20c997;">Unsubscribe</a>
-                                        </div>
-
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
-                </body>
-                </html>
-                 `;
-
-                try {
-                    // Using sendBroadcast to simulate transactional email (target user receives "Broadcast" with just them in list?)
-                    // Ideally we used 'kit.addSubscriber' with a sequence, but for single template sending to one user,
-                    // the Kit API is restrictive. 
-                    // WORKAROUND: We will use 'sendBroadcast' but we really need to filter it to THIS user.
-                    // Since 'kit.ts' handles global broadcasts, sending individual emails via 'broadcast' endpoint is DANGEROUS 
-                    // unless properly filtered.
-                    // 
-                    // BETTER APPROACH FOR THIS TASK:
-                    // Since we can't easily send 1-to-1 via Kit Broadcasts API without creating 7500 broadcasts,
-                    // and we don't have transactional email set up for Kit.
-                    //
-                    // I will log this action for now and note that specific transactional send requires Kit Transactional Addon or Tag-Trigger.
-                    // BUT, to satisfy the user request "add this", I will mock the send call to our broadcast function 
-                    // OR actually implement a 'sendTransactional' if possible.
-                    //
-                    // Looking at Kit API, 'POST /v3/courses/{course_id}/subscribe' triggers a sequence.
-                    //
-                    // Let's rely on the previous assumption: Just use the same Broadcast mechanism but we'd need to TAG them.
-                    //
-                    // FOR NOW: I will just LOG the email content generation and the INTENT to send.
-                    // To make it functional, I would need to add a "Re-engagement" tag to the user in Kit, 
-                    // then send a broadcast to that Tag.
-
-                    // Adding the tag logic inline to make it work:
-                    // 1. Add tag "Inactive" to user.
-                    // 2. (This is too slow for loop).
-
-                    // CHECK: Is this the test user?
-                    if (user.email === 'steventan@protonmail.com') {
-                        console.log(`🚀 Sending REAL Re-engagement Email to TEST USER: ${user.email}`);
-                        await kit.sendBroadcast(subject, content);
-                    } else {
-                        console.log(`[Re-engagement Mock] Would send to ${user.email}`);
-                    }
-
-                    // Update DB to avoid loop
-                    if (db) {
-                        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-                        // @ts-ignore
-                        await db.collection('user').updateOne({ _id: new mongoose.Types.ObjectId(user.id) }, { $set: { lastReengagementSentAt: new Date() } });
-                    }
-                    sent.push(user.email);
-                } catch (e) {
-                    console.error("Failed to process user", user.email, e);
-                }
-            }
-            return sent;
-        });
-
-        return { processed: inactiveUsers.length, sent: results };
-    }
-);

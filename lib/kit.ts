@@ -76,55 +76,68 @@ export const kit = {
     },
 
     /**
-     * Send a broadcast (Newsletter/Summary)
-     * Note: This usually creates a draft or sends to a segment. 
-     * For programmatic 1-to-1 emails, Kit is less standard than transactional providers, 
-     * usually requiring 'Sequences' or 'Tags'.
-     * 
-     * As a fallback/placeholder replacement for Nodemailer 'sendMail':
-     * We might simpler log this for now as Kit isn't a direct 1:1 SMTP replacement without setup.
+     * Create a broadcast for an explicit tag audience (Kit API v4).
+     *
+     * Fail closed by design: there is no way to call this without tag IDs,
+     * so a broadcast can never default to every subscriber in the account
+     * (the v3 endpoint had no audience filter at all). Draft-only unless
+     * the caller explicitly opts into sending.
+     *
+     * Requires KIT_V4_API_KEY (Kit Settings > Developer, v4 key with
+     * emails:write, plus emails:send when actually sending). The v3
+     * KIT_API_KEY/KIT_API_SECRET pair does not work here.
      */
-    sendBroadcast: async (subject: string, content: string) => {
-        const { apiKey, apiSecret } = getConfig();
-        try {
-            const response = await fetch(`https://api.convertkit.com/v3/broadcasts`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    api_key: apiKey,
-                    api_secret: apiSecret,
-                    subject,
-                    content,
-                    public: true, // Send immediately (false = draft)
-                    send_at: new Date(Date.now() + 60000).toISOString() // 1 min in future to ensure processing
-                }),
-            });
-
-            if (!response.ok) {
-                const error = await response.json();
-                // Handle specific case where broadcast is saved as draft despite unconfirmed email
-                if (error.message && error.message.includes('saved as a draft')) {
-                    console.warn("⚠️ Kit Alert: Broadcast saved as DRAFT because sender address is unconfirmed.");
-                    return { success: true, status: 'draft', message: error.message };
-                }
-                throw new Error(JSON.stringify(error));
-            }
-            return await response.json();
-        } catch (error: any) {
-            // Double check if error was thrown above or network error
-            if (error.message && error.message.includes('saved as a draft')) {
-                return { success: true, status: 'draft', message: error.message };
-            }
-            console.error("Kit API Error (sendBroadcast):", error);
-            throw error;
+    sendBroadcast: async (
+        subject: string,
+        content: string,
+        options: { tagIds: number[]; draftOnly?: boolean },
+    ) => {
+        const tagIds = options?.tagIds;
+        if (!Array.isArray(tagIds) || tagIds.length === 0 ||
+            tagIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+            throw new Error("sendBroadcast requires explicit positive integer tagIds; refusing to broadcast to all subscribers.");
         }
+        if (!subject?.trim() || !content?.trim()) {
+            throw new Error("sendBroadcast requires a subject and content.");
+        }
+        const v4ApiKey = process.env.KIT_V4_API_KEY;
+        if (!v4ApiKey) {
+            throw new Error("KIT_V4_API_KEY is not defined; refusing to fall back to the unfiltered v3 broadcast endpoint.");
+        }
+        const draftOnly = options.draftOnly !== false;
+        const now = new Date();
+        const response = await fetch(`${KIT_API_URL}/broadcasts`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Kit-Api-Key': v4ApiKey,
+            },
+            body: JSON.stringify({
+                subject,
+                content,
+                description: subject,
+                preview_text: subject,
+                public: false,
+                published_at: now.toISOString(),
+                // Draft when send_at is null; schedule 1 minute out when sending.
+                send_at: draftOnly ? null : new Date(now.getTime() + 60000).toISOString(),
+                subscriber_filter: [
+                    { all: tagIds.map((id) => ({ type: 'tag', ids: [id] })) },
+                ],
+            }),
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(`Kit v4 broadcast failed (${response.status}): ${JSON.stringify(body)}`);
+        }
+        return body;
     },
 
     /**
      * List subscribers from Kit (for verification/logging)
      */
     listSubscribers: async () => {
-        const { apiKey, apiSecret } = getConfig();
+        const { apiSecret } = getConfig();
         try {
             const response = await fetch(`https://api.convertkit.com/v3/subscribers?api_secret=${apiSecret}`, {
                 method: 'GET',
