@@ -18,3 +18,12 @@ export async function requireUserId(): Promise<string> {
 
     return userId;
 }
+
+/** Signed-in user from the server session, or throws. */
+export async function requireSessionUser() {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session?.user?.id) {
+        throw new Error('Unauthorized');
+    }
+    return session.user;
+}

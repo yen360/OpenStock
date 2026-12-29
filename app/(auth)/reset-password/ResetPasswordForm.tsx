@@ -10,7 +10,7 @@ import InputField from '@/components/forms/InputField';
 import PasswordRequirements from '@/components/forms/PasswordRequirements';
 import OpenDevSocietyBranding from '@/components/OpenDevSocietyBranding';
 import { Button } from '@/components/ui/button';
-import { resetPasswordWithToken } from '@/lib/actions/auth.actions';
+import { authClient } from '@/lib/better-auth/client';
 import { PASSWORD_VALIDATION } from '@/lib/constants';
 
 type ResetPasswordFormData = {
@@ -52,19 +52,21 @@ const ResetPasswordForm = () => {
         }
 
         try {
-            const result = await resetPasswordWithToken({
+            const { error } = await authClient.resetPassword({
                 token,
                 newPassword: data.newPassword,
             });
 
-            if (result.success) {
+            if (!error) {
                 toast.success('Password updated. You can sign in now.');
                 router.push('/sign-in');
                 return;
             }
 
             toast.error('Password reset failed', {
-                description: result.error ?? 'Unable to reset your password.',
+                description: error.status === 429
+                    ? 'Too many attempts. Please wait a minute and try again.'
+                    : 'Reset link is invalid or expired.',
             });
         } catch (error) {
             toast.error('Password reset failed', {

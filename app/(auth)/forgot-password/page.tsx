@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import InputField from '@/components/forms/InputField';
 import FooterLink from '@/components/forms/FooterLink';
 import OpenDevSocietyBranding from '@/components/OpenDevSocietyBranding';
-import { requestPasswordResetEmail } from '@/lib/actions/auth.actions';
+import { authClient } from '@/lib/better-auth/client';
 
 type ForgotPasswordFormData = {
     email: string;
@@ -27,15 +27,18 @@ const ForgotPasswordPage = () => {
 
     const onSubmit = async (data: ForgotPasswordFormData) => {
         try {
-            const result = await requestPasswordResetEmail(data);
+            const { error } = await authClient.requestPasswordReset({
+                email: data.email,
+                redirectTo: '/reset-password',
+            });
 
-            if (result.success) {
+            if (!error) {
                 toast.success('If an account exists for that email, a reset link has been sent.');
                 return;
             }
 
             toast.error('Password reset unavailable', {
-                description: result.error ?? 'Unable to start password reset.',
+                description: 'Unable to start password reset.',
             });
         } catch (error) {
             toast.error('Password reset unavailable', {

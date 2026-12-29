@@ -3,6 +3,8 @@ import {mongodbAdapter} from "better-auth/adapters/mongodb";
 import {connectToDatabase} from "@/database/mongoose";
 import {nextCookies} from "better-auth/next-js";
 import { sendPasswordResetEmail } from "@/lib/nodemailer/reset-password";
+import { after } from "next/server";
+import { ObjectId } from "mongodb";
 
 
 const createAuth = async () => {
@@ -17,7 +19,17 @@ const createAuth = async () => {
     return betterAuth({
         database: mongodbAdapter(database),
        secret: process.env.BETTER_AUTH_SECRET,
-        baseURL: process.env.BETTER_AUTH_URL,
+        // Preview deployments get their own origin; a fixed production
+        // baseURL makes better-auth 403 every preview sign-in
+        // (INVALID_ORIGIN) and points reset links at production.
+        baseURL: process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_BRANCH_URL
+            ? `https://${process.env.VERCEL_BRANCH_URL}`
+            : process.env.BETTER_AUTH_URL,
+        trustedOrigins: [
+            process.env.BETTER_AUTH_URL,
+            process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+            process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : undefined,
+        ].filter((origin): origin is string => Boolean(origin)),
         emailAndPassword: {
             enabled: true,
             disableSignUp: true, // paused until public-launch auth work lands
@@ -26,13 +38,47 @@ const createAuth = async () => {
             maxPasswordLength: 128,
             autoSignIn: true,
             sendResetPassword: async ({ user, url }) => {
-                void sendPasswordResetEmail({
-                    email: user.email,
-                    name: user.name,
-                    resetUrl: url,
-                }).catch((error) => {
-                    console.error('Failed to queue password reset email:', error);
+                // after() keeps the serverless function alive until the mail
+                // is sent, without making the response wait on SMTP.
+                after(async () => {
+                    try {
+                        await sendPasswordResetEmail({
+                            email: user.email,
+                            name: user.name,
+                            resetUrl: url,
+                        });
+                    } catch (error) {
+                        console.error('Failed to send password reset email:', error);
+                    }
                 });
+            },
+        },
+        rateLimit: {
+            enabled: true,
+            storage: "database",
+            window: 60,
+            max: 100,
+            customRules: {
+                "/sign-in/email": { window: 60, max: 10 },
+                "/sign-up/email": { window: 60, max: 5 },
+                "/request-password-reset": { window: 60, max: 5 },
+                "/reset-password": { window: 60, max: 10 },
+            },
+        },
+        databaseHooks: {
+            session: {
+                create: {
+                    after: async (session) => {
+                        try {
+                            await database.collection('user').updateOne(
+                                { _id: new ObjectId(session.userId) },
+                                { $set: { lastActiveAt: new Date() } },
+                            );
+                        } catch (error) {
+                            console.error('Failed to update lastActiveAt:', error);
+                        }
+                    },
+                },
             },
         },
         plugins: [nextCookies()],

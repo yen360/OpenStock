@@ -8,7 +8,8 @@ import PasswordRequirements from "@/components/forms/PasswordRequirements";
 import { INVESTMENT_GOALS, PASSWORD_VALIDATION, PREFERRED_INDUSTRIES, RISK_TOLERANCE_OPTIONS } from "@/lib/constants";
 import { CountrySelectField } from "@/components/forms/CountrySelectField";
 import FooterLink from "@/components/forms/FooterLink";
-import { signUpWithEmail } from "@/lib/actions/auth.actions";
+import { authClient } from "@/lib/better-auth/client";
+import { completeOnboarding } from "@/lib/actions/onboarding.actions";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import OpenDevSocietyBranding from "@/components/OpenDevSocietyBranding";
@@ -39,13 +40,26 @@ const SignUp = () => {
 
     const onSubmit = async (data: SignUpFormData) => {
         try {
-            const result = await signUpWithEmail(data);
-            if (result.success) {
+            const { error } = await authClient.signUp.email({
+                email: data.email,
+                password: data.password,
+                name: data.fullName,
+            });
+            if (!error) {
+                await completeOnboarding({
+                    country: data.country,
+                    investmentGoals: data.investmentGoals,
+                    riskTolerance: data.riskTolerance,
+                    preferredIndustry: data.preferredIndustry,
+                }).catch((onboardingError) => console.error('Onboarding failed', onboardingError));
                 router.push('/');
+                router.refresh();
                 return;
             }
             toast.error('Sign up failed', {
-                description: result.error ?? 'We could not create your account.',
+                description: error.code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED'
+                    ? 'Sign-ups are paused for now. Please check back soon.'
+                    : 'We could not create your account.',
             });
         } catch (e) {
             console.error(e);
