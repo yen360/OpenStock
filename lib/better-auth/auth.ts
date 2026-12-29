@@ -5,14 +5,7 @@ import {nextCookies} from "better-auth/next-js";
 import { sendPasswordResetEmail } from "@/lib/nodemailer/reset-password";
 
 
-let authInstance: ReturnType<typeof betterAuth> | null = null;
-
-
-export const getAuth = async () => {
-    if(authInstance) {
-        return authInstance;
-    }
-
+const createAuth = async () => {
     const mongoose = await connectToDatabase();
     const db = mongoose.connection;
     const database = db.db;
@@ -21,7 +14,7 @@ export const getAuth = async () => {
         throw new Error("MongoDB connection not found!");
     }
 
-    authInstance = betterAuth({
+    return betterAuth({
         database: mongodbAdapter(database),
        secret: process.env.BETTER_AUTH_SECRET,
         baseURL: process.env.BETTER_AUTH_URL,
@@ -45,6 +38,14 @@ export const getAuth = async () => {
         plugins: [nextCookies()],
 
     });
+}
+
+let authInstance: Awaited<ReturnType<typeof createAuth>> | null = null;
+
+export const getAuth = async () => {
+    if (!authInstance) {
+        authInstance = await createAuth();
+    }
 
     return authInstance;
 }
