@@ -15,8 +15,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "OpenStock",
-  description: "OpenStock is an open-source alternative to expensive market platforms. Track real-time prices, set personalized alerts, and explore detailed company insights — built openly, for everyone, forever free.",
+  metadataBase: new URL("https://my-openstock.vercel.app"),
+  title: "OpenStock — free stock tracker and price alerts",
+  description: "OpenStock is a free, open-source stock tracker. Build a watchlist, set price alerts, and get a weekly summary — no subscription, no ads.",
+  openGraph: {
+    title: "OpenStock — free stock tracker and price alerts",
+    description: "Build a watchlist, set price alerts, and get a weekly summary. Free and open source.",
+    url: "https://my-openstock.vercel.app",
+    siteName: "OpenStock",
+    images: ["/assets/images/dashboard.png"],
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "OpenStock — free stock tracker and price alerts",
+    description: "Build a watchlist, set price alerts, and get a weekly summary. Free and open source.",
+    images: ["/assets/images/dashboard.png"],
+  },
 };
 
 export default function RootLayout({

@@ -1,3 +1,6 @@
+import Landing from "@/components/Landing";
+import { auth } from "@/lib/better-auth/auth";
+import { headers } from "next/headers";
 import TradingViewWidget from "@/components/TradingViewWidget";
 import {
     HEATMAP_WIDGET_CONFIG,
@@ -6,7 +9,10 @@ import {
     TOP_STORIES_WIDGET_CONFIG
 } from "@/lib/constants";
 
-const Home = () => {
+const Home = async () => {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session?.user) return <Landing />;
+
     const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
 
     return (
