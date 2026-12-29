@@ -35,6 +35,10 @@ const nextConfig: NextConfig = {
             },
         ];
     },
+    eslint: {
+        // Lint runs in CI (.github/workflows/ci.yml), so it doesn't block builds.
+        ignoreDuringBuilds: true,
+    },
 };
 
 export default nextConfig;
